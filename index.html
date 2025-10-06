@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Event Registration & Ticket Booking</title>
+  <style>
+    .error { color: red; }
+    .highlight { border: 2px solid blue; }
+    .booking-card { border: 1px solid #ccc; padding: 10px; margin: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Event Registration Form</h2>
+  <form id="bookingForm">
+    <input type="text" id="name" placeholder="Name"><br><br>
+    <input type="email" id="email" placeholder="Email"><br><br>
+    <input type="tel" id="phone" placeholder="Phone"><br><br>
+    <label>Event Date:</label>
+    <input type="date" id="eventDate"><br><br>
+    <label>Ticket Type:</label>
+    <input type="radio" name="ticketType" value="Regular" checked> Regular (₹500)
+    <input type="radio" name="ticketType" value="VIP"> VIP (₹1000)
+    <input type="radio" name="ticketType" value="Student"> Student (₹300)<br><br>
+    <label>Tickets:</label>
+    <button type="button" id="decrease">-</button>
+    <span id="ticketCount">1</span>
+    <button type="button" id="increase">+</button><br><br>
+    <p>Total Price: ₹<span id="totalPrice">500</span></p>
+    <button type="submit">Confirm Booking</button>
+  </form>
+  <h3>Booking History</h3>
+  <div id="bookingList"></div>
+  <script>
+    const prices = { Regular: 500, VIP: 1000, Student: 300 };
+    let ticketCount = 1;
+    const ticketDisplay = document.getElementById("ticketCount");
+    const totalPrice = document.getElementById("totalPrice");
+    const form = document.getElementById("bookingForm");
+    const bookingList = document.getElementById("bookingList");
+    window.onload = () => {
+      const progress = JSON.parse(sessionStorage.getItem("progress"));
+      if (progress) {
+        document.getElementById("name").value = progress.name;
+        document.getElementById("email").value = progress.email;
+        document.getElementById("phone").value = progress.phone;
+        document.getElementById("eventDate").value = progress.date;
+        document.querySelector(`input[name="ticketType"][value="${progress.type}"]`).checked = true;
+        ticketCount = progress.count;
+        ticketDisplay.textContent = ticketCount;
+        updatePrice();
+      }
+      const savedBookings = JSON.parse(localStorage.getItem("bookings")) || [];
+      savedBookings.forEach(b => displayBooking(b));
+    };
+    document.getElementById("increase").onclick = () => {
+      ticketCount++;
+      ticketDisplay.textContent = ticketCount;
+      updatePrice();
+      saveProgress();
+    };
+    document.getElementById("decrease").onclick = () => {
+      if (ticketCount > 1) {
+        ticketCount--;
+        ticketDisplay.textContent = ticketCount;
+        updatePrice();
+        saveProgress();
+      }
+    };
+    document.querySelectorAll("input[name='ticketType']").forEach(radio => {
+      radio.onchange = () => {
+        updatePrice();
+        saveProgress();
+      };
+    });
+    function updatePrice() {
+      const type = document.querySelector("input[name='ticketType']:checked").value;
+      totalPrice.textContent = prices[type] * ticketCount;
+    }
+    document.querySelectorAll("#name, #email, #phone, #eventDate").forEach(input => {
+      input.onfocus = () => input.classList.add("highlight");
+      input.onblur = () => input.classList.remove("highlight");
+    });
+    function saveProgress() {
+      const progress = {
+        name: document.getElementById("name").value,
+        email: document.getElementById("email").value,
+        phone: document.getElementById("phone").value,
+        date: document.getElementById("eventDate").value,
+        type: document.querySelector("input[name='ticketType']:checked").value,
+        count: ticketCount
+      };
+      sessionStorage.setItem("progress", JSON.stringify(progress));
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const booking = {
+        name: document.getElementById("name").value,
+        email: document.getElementById("email").value,
+        phone: document.getElementById("phone").value,
+        date: document.getElementById("eventDate").value,
+        type: document.querySelector("input[name='ticketType']:checked").value,
+        count: ticketCount,
+        total: totalPrice.textContent
+      };
+      if (!booking.name || !booking.email || !booking.phone || !booking.date) {
+        alert("All fields are required!");
+        return;
+      }
+      displayBooking(booking);
+      const saved = JSON.parse(localStorage.getItem("bookings")) || [];
+      saved.push(booking);
+      localStorage.setItem("bookings", JSON.stringify(saved));
+      sessionStorage.removeItem("progress");
+      form.reset();
+      ticketCount = 1;
+      ticketDisplay.textContent = ticketCount;
+      updatePrice();
+    };
+    function displayBooking(b) {
+      const div = document.createElement("div");
+      div.classList.add("booking-card");
+      div.innerHTML = `
+        <p><b>${b.name}</b> (${b.email}, ${b.phone})</p>
+        <p>Date: ${b.date} | ${b.type} x ${b.count}</p>
+        <p>Total: ₹${b.total}</p>
+        <button onclick="deleteBooking('${b.email}', this)">Delete</button>
+      `;
+      bookingList.appendChild(div);
+    }
+    function deleteBooking(email, btn) {
+      let saved = JSON.parse(localStorage.getItem("bookings")) || [];
+      saved = saved.filter(b => b.email !== email);
+      localStorage.setItem("bookings", JSON.stringify(saved));
+      btn.parentElement.remove();
+    }
+  </script>
+</body>
+</html>
